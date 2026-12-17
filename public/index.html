@@ -249,9 +249,20 @@ const fmt=s=>pad(Math.floor(s/60))+':'+pad(s%60);
 const setStatus=m=>$('recStatus').textContent=m;
 function setOn(on){recording=on;$('recBtn').classList.toggle('on',on);$('recBtn').setAttribute('aria-label',on?'Stop recording':'Start recording');clearInterval(tick);if(on)tick=setInterval(()=>{elapsed++;$('timer').textContent=fmt(elapsed)},1000)}
 if(!SR){$('recBtn').disabled=true;setStatus('Live recording needs Chrome or Edge. You can still paste a transcript.')}
+const isPhone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isApple=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let heard=false,quickEnds=[],noSpeechT=null;
+const LISTEN='Recording. Speak normally; words appear below.';
 function startRec(){
-  rec=new SR();rec.lang=$('recLang').value==='mix'?'ur-PK':$('recLang').value;rec.continuous=true;rec.interimResults=true;
+  rec=new SR();rec.lang=$('recLang').value==='mix'?'ur-PK':$('recLang').value;
+  rec.continuous=!isPhone; // phones handle one phrase at a time more reliably; we restart after each
+  rec.interimResults=true;rec.maxAlternatives=1;
+  rec.onaudiostart=()=>{if(!heard)setStatus('Microphone is on. Start speaking…')};
+  rec.onspeechstart=()=>{setStatus('Hearing speech…')};
+  rec.onnomatch=()=>{setStatus('Heard sound but could not make out words. Speak a little closer and clearer.')};
   rec.onresult=e=>{
+    if(!heard){heard=true;clearTimeout(noSpeechT)}
+    setStatus(LISTEN);
     let interim='';
     for(let i=e.resultIndex;i<e.results.length;i++){
       const r=e.results[i],txt=r[0].transcript.trim();
@@ -267,9 +278,20 @@ function startRec(){
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){recording=false;setOn(false);setStatus('Microphone blocked. Allow it in the address bar, or paste a transcript.')}
     else if(e.error==='language-not-supported'){recording=false;setOn(false);setStatus('This browser cannot transcribe that language. Pick another spoken language.')}
     else if(e.error==='network'){setStatus('Speech service unreachable. Check the internet connection.')}
+    else if(e.error==='audio-capture'){recording=false;setOn(false);setStatus('No microphone available. Close other apps using the mic (calls, WhatsApp, voice notes) and try again.')}
+    else if(e.error==='no-speech'){setStatus('No speech heard yet. Speak closer to the phone or laptop.')}
+    else if(e.error!=='aborted'){setStatus('Speech recognition problem: '+e.error+'.')}
   };
-  rec.onend=()=>{showPending();if(recording){try{rec.start()}catch(e){setTimeout(()=>{if(recording)try{rec.start()}catch(_){}},400)}}};
-  rec.start();setOn(true);setStatus('Recording. Speak normally; words appear below.');
+  rec.onend=()=>{
+    showPending();if(!recording)return;
+    const now=Date.now();quickEnds=quickEnds.filter(t=>now-t<8000);quickEnds.push(now);
+    if(quickEnds.length>8&&!heard){recording=false;setOn(false);setStatus(isApple?'This iPhone is not giving the page any speech. Try "English only", or use Chrome on Android or a laptop.':'Speech recognition keeps stopping on this device. Try "English only", update Chrome, or use a laptop.');return}
+    setTimeout(()=>{if(recording)try{rec.start()}catch(_){}},isPhone?250:0);
+  };
+  heard=false;quickEnds=[];
+  rec.start();setOn(true);setStatus('Starting the microphone…');
+  clearTimeout(noSpeechT);
+  noSpeechT=setTimeout(()=>{if(recording&&!heard)setStatus(($('recLang').value==='mix'?'Nothing recognised yet. If you keep seeing this, Urdu may not be available on this device: try "English only" to test. ':'Nothing recognised yet. ')+'Check the phone is not muted and the page is allowed to use the mic.')},12000);
 }
 $('recBtn').addEventListener('click',()=>{
   if(!SR)return;
