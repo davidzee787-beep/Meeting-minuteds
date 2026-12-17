@@ -4,6 +4,7 @@
   "type": "module",
   "engines": { "node": ">=20" },
   "dependencies": {
-    "@anthropic-ai/sdk": "latest"
+    "@anthropic-ai/sdk": "latest",
+    "@google/genai": "latest"
   }
 }

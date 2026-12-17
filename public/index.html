@@ -45,6 +45,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 55%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
 @media(prefers-reduced-motion:reduce){#recBtn.on{animation:none}}
 .recinfo{flex:1 1 200px}
+.callbox{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 14px;border:1.5px solid var(--teal);border-radius:12px;margin:0 0 12px}
+#callBtn{border-color:var(--teal);color:var(--teal);font-weight:700}
+#callBtn.on{background:var(--teal);color:#fff}
 #timer{font:800 34px/1 Montserrat,sans-serif;font-variant-numeric:tabular-nums}
 #recStatus{color:var(--mute);font-size:14px;margin-top:4px}
 .recopts{flex:1 1 200px}
@@ -138,7 +141,11 @@ th{font-size:13px;color:var(--mute);font-weight:600}
         </select>
       </div>
     </div>
-    <p class="hint" style="margin:0 0 8px"><b>In person:</b> put the laptop in the middle of the table. <b>Online:</b> use laptop speakers, not headphones, and keep this window visible beside the call. Works in Chrome or Edge.</p>
+    <div class="callbox" id="callBox" hidden>
+      <button id="callBtn" type="button">Record call audio</button>
+      <span class="hint" style="margin:0">For online meetings, headphones OK. Choose the meeting's tab and tick <b>Share tab audio</b>; your mic is added too.</span>
+    </div>
+    <p class="hint" style="margin:0 0 8px"><b>In person:</b> put the laptop in the middle of the table. <b>Online:</b> use <b>Record call audio</b> above (laptop only), or the gold button with laptop speakers, not headphones. Works in Chrome or Edge.</p>
     <div id="partial" aria-live="polite"></div>
     <label for="transcript">Transcript (you can type, edit or paste here)</label>
     <div class="chips" id="chips"></div>
@@ -219,7 +226,8 @@ function appendText(t){
 }
 function showPending(interim=''){
   const wait=pendingRaw||queue.some(q=>q.raw!=null);
-  $('partial').textContent=(interim?interim+' ':'')+(wait&&converting()?'(converting to Roman Urdu…)':'');
+  const audioWait=queue.filter(q=>q.audio).length;
+  $('partial').textContent=(interim?interim+' ':'')+(wait&&converting()?'(converting to Roman Urdu…)':'')+(audioWait?`(transcribing ${audioWait} audio part${audioWait>1?'s':''}…)`:'');
 }
 function pushRaw(t){pendingRaw+=(pendingRaw?' ':'')+t;showPending();clearTimeout(flushT);if(pendingRaw.length>250)flushRaw();else flushT=setTimeout(flushRaw,5000)}
 function flushRaw(){clearTimeout(flushT);if(!pendingRaw)return;queue.push({raw:pendingRaw});pendingRaw='';pump()}
@@ -236,7 +244,12 @@ async function convert(text){
 }
 async function pump(){
   if(busy)return;busy=true;
-  while(queue.length){const it=queue[0];appendText(it.lit!=null?it.lit:await convert(it.raw));queue.shift();showPending()}
+  while(queue.length){
+    const it=queue[0];
+    if(it.audio){const t=await transcribeAudio(it);if(t)appendText('\n['+fmt(it.at)+'] '+t)}
+    else appendText(it.lit!=null?it.lit:await convert(it.raw));
+    queue.shift();showPending();
+  }
   busy=false;
 }
 async function drain(){flushRaw();while(busy||queue.length)await new Promise(r=>setTimeout(r,200))}
@@ -300,6 +313,62 @@ $('recBtn').addEventListener('click',()=>{
 });
 $('recLang').addEventListener('change',()=>{if(recording){try{rec.stop()}catch(e){}rec.lang=$('recLang').value==='mix'?'ur-PK':$('recLang').value}});
 
+/* ---------- call audio: tab/system sound + mic, transcribed by Gemini ---------- */
+const CHUNK_MS=30000;
+let callOn=false,callStreams=[],audioCtx=null,mixDest=null,callRec=null,cycleT=null,callTick=null,chunkStart=0,lastAudioErr='';
+const canCall=!isPhone&&!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&typeof MediaRecorder!=='undefined';
+if(canCall)$('callBox').hidden=false;
+const blobToB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(b)});
+async function transcribeAudio(it){
+  try{
+    const audio=await blobToB64(it.audio);
+    const r=await fetch('/api/transcribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pass').value,audio,mime:it.audio.type||'audio/webm',context:$('transcript').value.slice(-800),people:people()})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){lastAudioErr='';return (j.text||'').trim()}
+    lastAudioErr=j.error||('Server error '+r.status);
+  }catch(e){lastAudioErr='Could not reach the server.'}
+  if(callOn)setStatus('Recording call audio. Last part failed: '+lastAudioErr);else toast('A part could not be transcribed: '+lastAudioErr);
+  return '[part not transcribed]';
+}
+function recordChunk(){
+  const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm';
+  const parts=[];const at=elapsed;
+  const mr=new MediaRecorder(mixDest.stream,{mimeType:mime,audioBitsPerSecond:32000});
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+  mr.onstop=()=>{const blob=new Blob(parts,{type:'audio/webm'});if(blob.size>2000){queue.push({audio:blob,at});showPending();pump()}};
+  mr.start();callRec=mr;
+}
+function cycle(){ // each piece is a complete, playable file, so stop and start a new recorder
+  if(!callOn)return;
+  try{callRec&&callRec.state!=='inactive'&&callRec.stop()}catch(e){}
+  recordChunk();
+}
+async function startCall(){
+  let display;
+  try{display=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include'})}
+  catch(e){setStatus('Sharing was cancelled. Press "Record call audio" and pick the meeting tab.');return}
+  if(!display.getAudioTracks().length){display.getTracks().forEach(t=>t.stop());setStatus('No sound was shared. Try again and tick "Share tab audio" (or "Share system audio").');return}
+  let mic=null;
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('Mic not available: only the call sound will be recorded')}
+  audioCtx=new AudioContext();mixDest=audioCtx.createMediaStreamDestination();
+  audioCtx.createMediaStreamSource(new MediaStream(display.getAudioTracks())).connect(mixDest);
+  if(mic)audioCtx.createMediaStreamSource(mic).connect(mixDest);
+  callStreams=[display,mic].filter(Boolean);
+  display.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(callOn)stopCall()}));
+  callOn=true;$('callBtn').classList.add('on');$('callBtn').textContent='Stop call recording';$('recBtn').disabled=true;
+  clearInterval(callTick);callTick=setInterval(()=>{elapsed++;$('timer').textContent=fmt(elapsed)},1000);
+  recordChunk();cycleT=setInterval(cycle,CHUNK_MS);
+  setStatus('Recording call audio'+(mic?' and your mic':'')+'. Text appears about every 30 seconds.');
+}
+function stopCall(){
+  callOn=false;clearInterval(cycleT);clearInterval(callTick);
+  try{callRec&&callRec.state!=='inactive'&&callRec.stop()}catch(e){}
+  setTimeout(()=>{callStreams.forEach(s=>s.getTracks().forEach(t=>t.stop()));callStreams=[];try{audioCtx&&audioCtx.close()}catch(e){}},300);
+  $('callBtn').classList.remove('on');$('callBtn').textContent='Record call audio';$('recBtn').disabled=!SR;
+  setStatus('Call recording stopped. The last part is being transcribed.');
+}
+$('callBtn').addEventListener('click',()=>{if(callOn)stopCall();else{if(recording)$('recBtn').click();startCall()}});
+
 /* ---------- sample ---------- */
 const SAMPLE=`Ali: Assalam o alaikum sab ko. Aaj ka main agenda hai website launch aur client onboarding.
 [00:32] Sara: Website ka design almost complete hai, bas mobile version mein kuch fixes baqi hain. I think we can launch by 24th December.
@@ -326,6 +395,7 @@ $('clearBtn').addEventListener('click',()=>{
 const meta=()=>({title:$('mTitle').value.trim(),date:$('mDate').value,time:$('mTime').value,place:$('mPlace').value.trim(),chair:$('mChair').value.trim(),taker:$('mTaker').value.trim(),people:people(),absent:$('mAbsent').value.trim(),agenda:$('mAgenda').value.trim()});
 let current=null,view='en';
 $('makeBtn').addEventListener('click',async()=>{
+  if(callOn){stopCall();await new Promise(r=>setTimeout(r,600))}
   if(pendingRaw||busy||queue.length){$('makeMsg').textContent='Finishing the last words…';await drain()}
   const tr=$('transcript').value.trim();
   if(tr.length<20){toast('Record or paste the meeting first');$('transcript').focus();return}
