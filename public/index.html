@@ -3,31 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Meeting minutes</title>
+<title>Meeting minutes | ARD Developers</title>
+<link rel="icon" href="ard-icon.png">
 <meta name="description" content="Record a meeting in English or Urdu and turn it into proper minutes with decisions and action items.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3ece8);--mute:light-dark(#5c5c5c,#b5a9a3);--line:light-dark(#e3e3e3,#3a2e29);--soft:light-dark(#f6f6f6,#1d1613);--red:light-dark(#ff4a1c,#ff6a42)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1622);--ink:light-dark(#1d2733,#eef1f4);--mute:light-dark(#5d6673,#a3adb9);--line:light-dark(#e4ddd1,#24384c);--soft:light-dark(#f7f3ec,#13263a);--gold:#bc955c;--teal:#004e59;--navy:#0e1c2c}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif;overflow-x:clip}
 .band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
-h1,h2{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1,h2{font-family:Montserrat,sans-serif;font-weight:700;line-height:1.05;margin:0}
 h1{font-size:clamp(34px,5vw,52px)}
 h2{font-size:clamp(24px,3vw,30px);margin-bottom:14px}
 h3{font-size:17px;margin:22px 0 8px}
-.top{background:var(--red);color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + 2.2rem)}
+.top{background:linear-gradient(135deg,var(--navy),var(--teal));color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + 2.2rem)}
+.logo{display:block;width:160px;height:auto;margin:0 0 26px}.logotxt{display:block;font-size:22px;letter-spacing:.04em;margin:0 0 26px}
 .top p{max-width:62ch;margin:10px 0 0;opacity:.94}
 .steps{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-weight:600}
 .steps span{display:flex;gap:8px;align-items:center}
-.steps b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fff;color:#c2300c;font-size:14px}
+.steps b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#fff;font-size:14px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(20px,3vw,40px)}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 label{display:block;font-size:14px;font-weight:600;margin:12px 0 5px}
 input,select,textarea{width:100%;font:16px/1.45 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
 textarea{resize:vertical}
-input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:1px;border-color:var(--red)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--gold) 55%,transparent);outline-offset:1px;border-color:var(--gold)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
 @media(max-width:520px){.three{grid-template-columns:minmax(0,1fr)}}
@@ -36,14 +38,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .primary{background:var(--ink);color:var(--bg)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .rec{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:18px;border-radius:14px;background:var(--soft);margin-bottom:12px}
-#recBtn{width:84px;height:84px;border-radius:50%;border:0;background:var(--red);color:#fff;display:grid;place-items:center;padding:0;flex:none}
+#recBtn{width:84px;height:84px;border-radius:50%;border:0;background:var(--gold);color:#fff;display:grid;place-items:center;padding:0;flex:none}
 #recBtn i{display:block;width:30px;height:30px;border-radius:50%;background:#fff}
 #recBtn.on i{border-radius:6px;width:26px;height:26px}
 #recBtn.on{animation:pulse 1.6s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 55%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 55%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
 @media(prefers-reduced-motion:reduce){#recBtn.on{animation:none}}
 .recinfo{flex:1 1 200px}
-#timer{font:800 34px/1 "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#timer{font:800 34px/1 Montserrat,sans-serif;font-variant-numeric:tabular-nums}
 #recStatus{color:var(--mute);font-size:14px;margin-top:4px}
 .recopts{flex:1 1 200px}
 .recopts label{margin:0 0 4px}
@@ -53,9 +55,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .chips button{min-height:36px;padding:0 12px;font-size:14px;border-width:1px}
 .hint{font-size:14px;color:var(--mute);margin:6px 0 0}
 .make{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
-.make .primary{background:var(--red);border-color:var(--red);color:#fff;min-height:52px;padding:0 28px;font-size:17px}
+.make .primary{background:var(--gold);border-color:var(--gold);color:#fff;min-height:52px;padding:0 28px;font-size:17px}
 #makeMsg{font-size:14px;color:var(--mute)}
-.out{border-top:6px solid var(--ink)}
+.out{border-top:6px solid var(--teal)}
 .empty{padding:36px;border:2px dashed var(--line);border-radius:14px;text-align:center;color:var(--mute)}
 .tabs{display:flex;gap:6px;margin-bottom:14px}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -66,13 +68,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .meta div span{display:block;font-size:13px;color:var(--mute)}
 .sheet ul{padding-inline-start:22px;margin:6px 0}
 .sheet li{margin:4px 0}
-.dec li::marker{color:var(--red)}
+.dec li::marker{color:var(--gold)}
 .tw{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:13px;color:var(--mute);font-weight:600}
 .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;background:var(--soft)}
-.pill.High{background:var(--red);color:#fff}
+.pill.High{background:var(--gold);color:#fff}
 .hist{display:grid;gap:8px}
 .hist div{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px}
 .hist div b{flex:1 1 220px}
@@ -84,6 +86,7 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 </head>
 <body>
 <header class="band top"><div class="wrap">
+  <img class="logo" src="ard-logo.png" alt="ARD Developers" width="160" height="50" onerror="this.replaceWith(Object.assign(document.createElement('b'),{className:'logotxt',textContent:'ARD Developers'}))">
   <h1>Meeting minutes</h1>
   <p>Record the meeting in Urdu, English or both. Claude turns the transcript into proper minutes with decisions and action items.</p>
   <div class="steps"><span><b>1</b>Add details</span><span><b>2</b>Record or paste</span><span><b>3</b>Make minutes</span><span><b>4</b>Download</span></div>
@@ -125,7 +128,7 @@ th{font-size:13px;color:var(--mute);font-weight:600}
       <button id="recBtn" aria-label="Start recording"><i></i></button>
       <div class="recinfo">
         <div id="timer">00:00</div>
-        <div id="recStatus">Press the red button to start recording.</div>
+        <div id="recStatus">Press the gold button to start recording.</div>
       </div>
       <div class="recopts">
         <label for="recLang">Spoken language</label>
@@ -328,11 +331,18 @@ $('tabUr').addEventListener('click',()=>{keepEdit();view='ur';render()});
 /* ---------- export ---------- */
 const fname=ext=>{const m=current?.meta||{};return ((m.title||'Meeting minutes').replace(/[^\w\- ]+/g,'').trim()||'Meeting minutes')+' '+(m.date||today())+'.'+ext};
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Downloaded '+name)}
-$('dlHtml').addEventListener('click',()=>{
+let logoCache=null;
+async function getLogo(){
+  if(logoCache)return logoCache;
+  try{const b=await (await fetch('ard-logo.png')).blob();logoCache=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)})}catch(e){logoCache=''}
+  return logoCache;
+}
+$('dlHtml').addEventListener('click',async()=>{
   const el=sheetEl();if(!el)return;
+  const logoData=await getLogo();
   const c=el.cloneNode(true);c.removeAttribute('contenteditable');
-  const css=`body{font:15px/1.6 Calibri,"Segoe UI",Arial,sans-serif;color:#111;max-width:820px;margin:32px auto;padding:0 20px}h2{font-size:28px;margin:0 0 4px}h3{font-size:17px;margin:20px 0 6px;color:#c2300c}.sub{color:#666;margin:0 0 14px}.meta{display:flex;flex-wrap:wrap;gap:8px 28px;padding:10px 0;border-top:1px solid #ccc;border-bottom:1px solid #ccc}.meta span{display:block;font-size:12px;color:#666}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f3f3f3;font-size:13px}`;
-  download(fname('html'),`<!doctype html><html><head><meta charset="utf-8"><title>${esc(current.meta.title||'Meeting minutes')}</title><style>${css}</style></head><body>${c.outerHTML}</body></html>`,'text/html');
+  const css=`body{font:15px/1.6 Calibri,"Segoe UI",Arial,sans-serif;color:#111;max-width:820px;margin:32px auto;padding:0 20px}h2{font-size:28px;margin:0 0 4px}h3{font-size:17px;margin:20px 0 6px;color:#004e59}.brand{background:#0e1c2c;padding:14px 20px;margin:0 0 20px;border-bottom:4px solid #bc955c}.brand img{width:150px;height:auto;display:block}.sub{color:#666;margin:0 0 14px}.meta{display:flex;flex-wrap:wrap;gap:8px 28px;padding:10px 0;border-top:1px solid #ccc;border-bottom:1px solid #ccc}.meta span{display:block;font-size:12px;color:#666}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f3f3f3;font-size:13px}`;
+  download(fname('html'),`<!doctype html><html><head><meta charset="utf-8"><title>${esc(current.meta.title||'Meeting minutes')}</title><style>${css}</style></head><body><div class="brand">${logoData?`<img src="${logoData}" alt="ARD Developers">`:'<b style="color:#fff;font-size:20px">ARD Developers</b>'}</div>${c.outerHTML}</body></html>`,'text/html');
 });
 $('dlTxt').addEventListener('click',()=>{const el=sheetEl();if(!el)return;download(fname('txt'),el.innerText+'\n\n--- Transcript ---\n'+$('transcript').value,'text/plain')});
 $('copyBtn').addEventListener('click',async()=>{const el=sheetEl();if(!el)return;try{await navigator.clipboard.writeText(el.innerText);toast('Minutes copied')}catch(e){toast('Copy blocked. Select the text and copy it instead.')}});
