@@ -1,6 +1,7 @@
 {
   "outputDirectory": "public",
   "functions": {
-    "api/minutes.js": { "maxDuration": 300 }
+    "api/minutes.js": { "maxDuration": 300 },
+    "api/romanize.js": { "maxDuration": 60 }
   }
 }

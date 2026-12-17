@@ -5,6 +5,8 @@ You record a meeting (Urdu or English) or paste a transcript, and Claude writes
 proper minutes in English, Roman Urdu, or both.
 
 - `public/index.html`: the page people use (recording happens in their browser)
+- `api/romanize.js`: converts Urdu speech to Roman Urdu while you record (English stays English)
+- `lib/auth.js`: the shared password check
 - `api/minutes.js`: a small server function that sends the transcript to Claude
   with **your** API key, which stays hidden on the server
 - A password stops strangers from using up your API credit

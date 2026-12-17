@@ -133,9 +133,8 @@ th{font-size:13px;color:var(--mute);font-weight:600}
       <div class="recopts">
         <label for="recLang">Spoken language</label>
         <select id="recLang">
-          <option value="ur-PK">Urdu (Pakistan)</option>
-          <option value="en-PK">English (Pakistan)</option>
-          <option value="en-US">English (US)</option>
+          <option value="mix">Urdu + English (auto)</option>
+          <option value="en-PK">English only</option>
         </select>
       </div>
     </div>
@@ -144,7 +143,7 @@ th{font-size:13px;color:var(--mute);font-weight:600}
     <label for="transcript">Transcript (you can type, edit or paste here)</label>
     <div class="chips" id="chips"></div>
     <textarea id="transcript" dir="auto" placeholder="Words appear here while you record. Have a Google Meet, Zoom or WhatsApp transcript? Paste it here instead."></textarea>
-    <p class="hint">Tap a name above to mark who is speaking. Mixed Urdu and English is fine.</p>
+    <p class="hint">Tap a name above to mark who is speaking. With "Urdu + English (auto)", English stays English and Urdu is written in Roman Urdu a few seconds after it is spoken.</p>
     <div class="row" style="margin-top:10px">
       <button id="sampleBtn">Load a sample meeting</button>
       <button id="clearBtn">Clear transcript</button>
@@ -205,7 +204,43 @@ $('pass').addEventListener('input',()=>{try{sessionStorage.setItem('mm-pass',$('
 const people=()=>$('mPeople').value.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean);
 const drawChips=()=>{$('chips').innerHTML=people().map((p,i)=>`<button data-i="${i}" type="button">${esc(p)}</button>`).join('')};
 $('mPeople').addEventListener('input',drawChips);drawChips();
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ta=$('transcript');ta.value=ta.value.replace(/\s+$/,'')+(ta.value.trim()?'\n':'')+people()[+b.dataset.i]+': ';ta.scrollTop=ta.scrollHeight;ta.focus();saveDraft()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pushLit('\n'+people()[+b.dataset.i]+': ')});
+if(!$('recLang').value)$('recLang').value='mix';
+
+/* ---------- transcript writer: keeps speech, names and timestamps in order ---------- */
+const queue=[];let busy=false,pendingRaw='',flushT=null,convertOff=false;
+const converting=()=>$('recLang').value==='mix'&&!convertOff;
+function appendText(t){
+  const ta=$('transcript');
+  if(t.startsWith('\n[')&&/: $/.test(ta.value))ta.value+=t.slice(1);
+  else if(t.startsWith('\n'))ta.value=ta.value.replace(/\s+$/,'')+(ta.value.trim()?t:t.trimStart());
+  else ta.value+=(ta.value&&!/[\s]$/.test(ta.value)?' ':'')+t;
+  ta.scrollTop=ta.scrollHeight;saveDraft();
+}
+function showPending(interim=''){
+  const wait=pendingRaw||queue.some(q=>q.raw!=null);
+  $('partial').textContent=(interim?interim+' ':'')+(wait&&converting()?'(converting to Roman Urdu…)':'');
+}
+function pushRaw(t){pendingRaw+=(pendingRaw?' ':'')+t;showPending();clearTimeout(flushT);if(pendingRaw.length>250)flushRaw();else flushT=setTimeout(flushRaw,5000)}
+function flushRaw(){clearTimeout(flushT);if(!pendingRaw)return;queue.push({raw:pendingRaw});pendingRaw='';pump()}
+function pushLit(t){flushRaw();queue.push({lit:t});pump()}
+async function convert(text){
+  if(!converting())return text;
+  try{
+    const r=await fetch('/api/romanize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pass').value,text})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.text)return j.text;
+    if(r.status===401){convertOff=true;setStatus('Enter the access password to get Roman Urdu. Recording continues in Urdu script for now.')}
+  }catch(e){}
+  return text;
+}
+async function pump(){
+  if(busy)return;busy=true;
+  while(queue.length){const it=queue[0];appendText(it.lit!=null?it.lit:await convert(it.raw));queue.shift();showPending()}
+  busy=false;
+}
+async function drain(){flushRaw();while(busy||queue.length)await new Promise(r=>setTimeout(r,200))}
+$('pass').addEventListener('input',()=>{convertOff=false});
 
 /* ---------- recording: Chrome / Edge speech recognition ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -215,35 +250,33 @@ const setStatus=m=>$('recStatus').textContent=m;
 function setOn(on){recording=on;$('recBtn').classList.toggle('on',on);$('recBtn').setAttribute('aria-label',on?'Stop recording':'Start recording');clearInterval(tick);if(on)tick=setInterval(()=>{elapsed++;$('timer').textContent=fmt(elapsed)},1000)}
 if(!SR){$('recBtn').disabled=true;setStatus('Live recording needs Chrome or Edge. You can still paste a transcript.')}
 function startRec(){
-  rec=new SR();rec.lang=$('recLang').value;rec.continuous=true;rec.interimResults=true;
+  rec=new SR();rec.lang=$('recLang').value==='mix'?'ur-PK':$('recLang').value;rec.continuous=true;rec.interimResults=true;
   rec.onresult=e=>{
     let interim='';
     for(let i=e.resultIndex;i<e.results.length;i++){
       const r=e.results[i],txt=r[0].transcript.trim();
       if(!txt)continue;
       if(r.isFinal){
-        const ta=$('transcript');let add=txt;
-        if(elapsed-lastStamp>=30){add=(ta.value.trim()?'\n':'')+'['+fmt(elapsed)+'] '+add;lastStamp=elapsed}
-        else add=(ta.value&&!/\s$/.test(ta.value)?' ':'')+add;
-        ta.value+=add;ta.scrollTop=ta.scrollHeight;saveDraft();
+        if(elapsed-lastStamp>=30){pushLit('\n['+fmt(elapsed)+'] ');lastStamp=elapsed}
+        pushRaw(txt);
       }else interim+=txt+' ';
     }
-    $('partial').textContent=interim;
+    showPending(interim.trim());
   };
   rec.onerror=e=>{
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){recording=false;setOn(false);setStatus('Microphone blocked. Allow it in the address bar, or paste a transcript.')}
     else if(e.error==='language-not-supported'){recording=false;setOn(false);setStatus('This browser cannot transcribe that language. Pick another spoken language.')}
     else if(e.error==='network'){setStatus('Speech service unreachable. Check the internet connection.')}
   };
-  rec.onend=()=>{$('partial').textContent='';if(recording){try{rec.start()}catch(e){setTimeout(()=>{if(recording)try{rec.start()}catch(_){}},400)}}};
+  rec.onend=()=>{showPending();if(recording){try{rec.start()}catch(e){setTimeout(()=>{if(recording)try{rec.start()}catch(_){}},400)}}};
   rec.start();setOn(true);setStatus('Recording. Speak normally; words appear below.');
 }
 $('recBtn').addEventListener('click',()=>{
   if(!SR)return;
-  if(recording){recording=false;setOn(false);try{rec.stop()}catch(e){}setStatus('Stopped. Press again to continue.');return}
+  if(recording){recording=false;setOn(false);try{rec.stop()}catch(e){}setTimeout(flushRaw,800);setStatus('Stopped. Press again to continue.');return}
   try{startRec()}catch(e){setStatus('Could not start the microphone.')}
 });
-$('recLang').addEventListener('change',()=>{if(recording){try{rec.stop()}catch(e){}rec.lang=$('recLang').value}});
+$('recLang').addEventListener('change',()=>{if(recording){try{rec.stop()}catch(e){}rec.lang=$('recLang').value==='mix'?'ur-PK':$('recLang').value}});
 
 /* ---------- sample ---------- */
 const SAMPLE=`Ali: Assalam o alaikum sab ko. Aaj ka main agenda hai website launch aur client onboarding.
@@ -271,6 +304,7 @@ $('clearBtn').addEventListener('click',()=>{
 const meta=()=>({title:$('mTitle').value.trim(),date:$('mDate').value,time:$('mTime').value,place:$('mPlace').value.trim(),chair:$('mChair').value.trim(),taker:$('mTaker').value.trim(),people:people(),absent:$('mAbsent').value.trim(),agenda:$('mAgenda').value.trim()});
 let current=null,view='en';
 $('makeBtn').addEventListener('click',async()=>{
+  if(pendingRaw||busy||queue.length){$('makeMsg').textContent='Finishing the last words…';await drain()}
   const tr=$('transcript').value.trim();
   if(tr.length<20){toast('Record or paste the meeting first');$('transcript').focus();return}
   const lang=$('mLang').value,m=meta();
